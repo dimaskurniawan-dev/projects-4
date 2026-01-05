@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QRIS MAX GHOST FIXED</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <!-- Scripts - Diletakkan di Head agar siap sebelum fungsi dipanggil -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #ffffff;
+            --accent: #4f46e5;
+            --glass: rgba(255, 255, 255, 0.12);
+            --glass-border: rgba(255, 255, 255, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0; padding: 0;
+            outline: none;
+        }
+
+        body, html {
+            background-color: #000;
+            color: white;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: fixed;
+        }
+
+        /* Ambient Background */
+        .bg-layer {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            filter: blur(100px);
+            pointer-events: none;
+        }
+        .blob {
+            position: absolute;
+            width: 80vw; height: 80vw;
+            border-radius: 50%;
+            opacity: 0.6;
+        }
+
+        /* Main Container */
+        .main-ui {
+            position: relative;
+            z-index: 10;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 25px;
+        }
+
+        .page {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            justify-content: space-between;
+        }
+        .active { display: flex !important; }
+
+        /* Display Nominal */
+        .display-section {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        .currency-label {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #818cf8;
+            margin-bottom: 5px;
+        }
+        .amount-val {
+            font-size: clamp(4rem, 22vw, 8.5rem);
+            font-weight: 800;
+            letter-spacing: -6px;
+            line-height: 1;
+        }
+        .amount-val span { display: inline-block; }
+
+        /* Numpad Glass */
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .key {
+            background: var(--glass);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            height: clamp(60px, 10vh, 90px);
+            border-radius: 25px;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        .key:active {
+            background: rgba(255,255,255,0.3);
+            transform: scale(0.9);
+        }
+
+        /* Action Buttons */
+        .btn-action {
+            background: white;
+            color: black;
+            border: none;
+            padding: 24px;
+            border-radius: 25px;
+            font-size: 1.3rem;
+            font-weight: 800;
+            width: 100%;
+            cursor: pointer;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            pointer-events: auto;
+        }
+        .btn-action:active { transform: scale(0.96); }
+
+        /* QR Container */
+        .qr-card {
+            background: white;
+            padding: 20px;
+            border-radius: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 20px auto;
+        }
+        #qrcode canvas, #qrcode img {
+            width: 82vw !important;
+            height: 82vw !important;
+            max-width: 450px !important;
+            max-height: 450px !important;
+        }
+
+        /* Setup Style */
+        .setup-card {
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            padding: 25px;
+            border-radius: 30px;
+            border: 1px solid var(--glass-border);
+            margin: 20px 0;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: 18px;
+            color: white;
+            padding: 15px;
+            font-size: 1rem;
+            resize: none;
+        }
+
+        .cur-switch {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 10px;
+        }
+        .sw-btn {
+            background: var(--glass);
+            border: 1px solid var(--glass-border);
+            color: white;
+            padding: 10px 30px;
+            border-radius: 22px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .sw-btn.active {
+            background: white;
+            color: black;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-layer">
+        <div class="blob" id="b1" style="background: #4f46e5; top: -15%; left: -10%;"></div>
+        <div class="blob" id="b2" style="background: #9333ea; bottom: -15%; right: -10%;"></div>
+    </div>
+
+    <div class="main-ui">
+        
+        <!-- SETUP PAGE -->
+        <div id="page-setup" class="page active">
+            <div style="margin-top: 40px;">
+                <h1 style="font-size: 3.2rem; font-weight: 800; line-height: 1;">Digital<br>Terminal.</h1>
+                <p style="opacity: 0.5; margin-top: 10px;">Konfigurasi QRIS Statis Anda.</p>
+            </div>
+            <div class="setup-card">
+                <textarea id="qrisInp" placeholder="Tempel kode QRIS 000201..."></textarea>
+            </div>
+            <button class="btn-action" onclick="saveSetup()">Aktifkan Terminal</button>
+        </div>
+
+        <!-- INPUT PAGE -->
+        <div id="page-pay" class="page">
+            <div class="cur-switch">
+                <button id="sw-IDR" class="sw-btn active" onclick="setCur('IDR')">IDR</button>
+                <button id="sw-USD" class="sw-btn" onclick="setCur('USD')">USD</button>
+            </div>
+
+            <div class="display-section">
+                <div class="currency-label" id="cur-sym">Rp</div>
+                <div class="amount-val" id="amt-txt">0</div>
+                <div id="hint" style="color: rgba(255,255,255,0.4); font-weight: 600; margin-top: 10px; height: 20px;"></div>
+            </div>
+
+            <div>
+                <div class="numpad">
+                    <div class="key" onclick="press('1')">1</div>
+                    <div class="key" onclick="press('2')">2</div>
+                    <div class="key" onclick="press('3')">3</div>
+                    <div class="key" onclick="press('4')">4</div>
+                    <div class="key" onclick="press('5')">5</div>
+                    <div class="key" onclick="press('6')">6</div>
+                    <div class="key" onclick="press('7')">7</div>
+                    <div class="key" onclick="press('8')">8</div>
+                    <div class="key" onclick="press('9')">9</div>
+                    <div class="key" style="opacity: 0.4" onclick="press('C')">C</div>
+                    <div class="key" onclick="press('0')">0</div>
+                    <div class="key" style="opacity: 0.4" onclick="press('D')">←</div>
+                </div>
+                <button id="gen-btn" class="btn-action" style="background: #6366f1; color: white;" onclick="generateNow()">Buat QRIS Pembayaran</button>
+                <p onclick="fullReset()" style="text-align: center; margin-top: 20px; font-size: 0.6rem; opacity: 0.2; letter-spacing: 4px;">FACTORY RESET</p>
+            </div>
+        </div>
+
+        <!-- RESULT PAGE -->
+        <div id="page-res" class="page" style="text-align: center; justify-content: center;">
+            <div>
+                <h1 id="res-val" style="font-size: 3.2rem; font-weight: 800;">Rp 0</h1>
+                <p style="opacity: 0.4; font-weight: 800; letter-spacing: 3px;">SILAHKAN SCAN</p>
+            </div>
+            <div class="qr-card">
+                <div id="qrcode"></div>
+            </div>
+            <button class="btn-action" style="margin-top: 30px;" onclick="resetAll()">Transaksi Baru</button>
+        </div>
+
+    </div>
+
+    <script>
+        let amt = "0";
+        let cur = "IDR";
+        const KURS = 15850;
+        const KEY_STORE = "qris_ghost_final_v3";
+
+        // Loud Audio
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        function sfx(f) {
+            if (ctx.state === 'suspended') ctx.resume();
+            const o = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(f, ctx.currentTime);
+            g.gain.setValueAtTime(0.7, ctx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(); o.stop(ctx.currentTime + 0.15);
+        }
+
+        // Background Animation
+        gsap.to("#b1", { duration: 15, x: 150, y: 150, repeat: -1, yoyo: true, ease: "sine.inOut" });
+        gsap.to("#b2", { duration: 18, x: -150, y: -150, repeat: -1, yoyo: true, ease: "sine.inOut" });
+
+        window.onload = () => {
+            if(localStorage.getItem(KEY_STORE)) show('page-pay');
+        };
+
+        function show(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'page-res') gsap.from(".qr-card", { scale: 0.3, opacity: 0, duration: 0.5, ease: "back.out(1.7)" });
+        }
+
+        function setCur(c) {
+            cur = c; sfx(800);
+            document.querySelectorAll('.sw-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('sw-'+c).classList.add('active');
+            document.getElementById('cur-sym').innerText = c === 'IDR' ? 'Rp' : '$';
+            refresh();
+        }
+
+        function press(k) {
+            sfx(k === 'C' || k === 'D' ? 350 : 550);
+            if(k === 'C') amt = "0";
+            else if(k === 'D') {
+                amt = amt.slice(0, -1);
+                if(amt === "") amt = "0";
+            } else {
+                if(amt === "0") amt = k;
+                else if(amt.length < 10) amt += k;
+            }
+            refresh(true);
+        }
+
+        function refresh(anim = false) {
+            const el = document.getElementById('amt-txt');
+            const f = Number(amt).toLocaleString('id-ID');
+            el.innerHTML = "";
+            f.split('').forEach((c, i) => {
+                const s = document.createElement('span');
+                s.innerText = c;
+                el.appendChild(s);
+                if(anim) gsap.from(s, { opacity: 0, y: 30, duration: 0.2, delay: i * 0.01 });
+            });
+
+            const h = document.getElementById('hint');
+            if(cur === 'USD' && amt !== "0") h.innerText = "≈ Rp " + (Number(amt) * KURS).toLocaleString('id-ID');
+            else h.innerText = "";
+            
+            el.style.fontSize = f.length > 8 ? "3.5rem" : "clamp(4rem, 22vw, 8.5rem)";
+        }
+
+        function generateNow() {
+            if(amt === "0") return;
+            sfx(1000);
+            
+            try {
+                const staticData = localStorage.getItem(KEY_STORE);
+                if(!staticData) return alert("Setup ulang diperlukan.");
+
+                let finalAmt = cur === 'USD' ? Math.round(Number(amt) * KURS).toString() : amt;
+                let base = staticData.slice(0, -4);
+                let tag54 = "54" + finalAmt.length.toString().padStart(2, '0') + finalAmt;
+                
+                let dynamic = base.includes("54") 
+                    ? base.replace(/54\d{2}\d+/, tag54) 
+                    : base.replace("5802ID", tag54 + "5802ID");
+                
+                dynamic += calculateCRC(dynamic);
+
+                const container = document.getElementById('qrcode');
+                container.innerHTML = ""; // Bersihkan QR lama
+                
+                // Gunakan inisialisasi yang lebih aman
+                setTimeout(() => {
+                    new QRCode(container, {
+                        text: dynamic,
+                        width: 400,
+                        height: 400,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }, 50);
+
+                document.getElementById('res-val').innerText = cur === 'USD' ? '$'+amt : 'Rp '+Number(amt).toLocaleString('id-ID');
+                show('page-res');
+            } catch (err) {
+                console.error(err);
+                alert("Gagal membuat QR. Periksa kode setup Anda.");
+            }
+        }
+
+        function resetAll() { amt = "0"; refresh(); show('page-pay'); sfx(300); }
+        
+        function saveSetup() {
+            const val = document.getElementById('qrisInp').value.trim();
+            if(val.length < 15) return;
+            localStorage.setItem(KEY_STORE, val);
+            sfx(1200);
+            show('page-pay');
+        }
+
+        function fullReset() { if(confirm("Reset Terminal?")) { localStorage.removeItem(KEY_STORE); location.reload(); } }
+
+        function calculateCRC(data) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < data.length; i++) {
+                crc ^= data.charCodeAt(i) << 8;
+                for (let j = 0; j < 8; j++) {
+                    if ((crc & 0x8000) !== 0) crc = (crc << 1) ^ 0x1021;
+                    else crc = (crc << 1);
+                }
+            }
+            return (crc & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+        }
+    </script>
+</body>
+</html>
+
